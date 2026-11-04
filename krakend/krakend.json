@@ -1,0 +1,69 @@
+{
+	"$schema": "https://www.krakend.io/schema/v3.0/krakend.json",
+	"version": 4,
+	"name": "Public API Gateway",
+	"port": 8080,
+	"cache_ttl": "300s",
+	"timeout": "3s",
+	"endpoints": [
+		{
+			"endpoint": "/api/dpp/{gtin}",
+			"method": "GET",
+			"output_encoding": "json",
+			"extra_config": {
+				"qos/ratelimit/router": {
+					"max_rate": 1000,
+					"capacity": 1000,
+					"every": "5m",
+					"client_max_rate": 10,
+					"client_capacity": 10,
+					"strategy": "ip"
+				}
+			},
+			"backend": [
+				{
+					"url_pattern": "/api/dpp/{gtin}",
+					"method": "GET",
+					"host": ["A CHANGER"],
+					"extra_config": {
+						"qos/circuit-breaker": {
+							"interval": 60,
+							"timeout": 60,
+							"max_errors": 5,
+							"name": "cb-dpp-open-api",
+							"log_status_change": true
+						}
+					}
+				}
+			]
+		}
+	],
+	"extra_config": {
+		"security/bot-detector": {
+			"allow": ["Googlebot", "Bingbot", "DuckDuckBot"],
+			"deny": [
+				"curl",
+				"Wget",
+				"python-requests",
+				"Scrapy",
+				"Go-http-client"
+			],
+			"patterns": ["(?i)bot", "(?i)crawler", "(?i)spider"],
+			"cache_size": 1000
+		},
+		"telemetry/opentelemetry": {
+			"service_name": "krakend_prometheus_service",
+			"metric_reporting_period": 1,
+			"exporters": {
+				"prometheus": [
+					{
+						"name": "local_prometheus",
+						"port": 9091,
+						"process_metrics": true,
+						"go_metrics": true
+					}
+				]
+			}
+		}
+	}
+}
