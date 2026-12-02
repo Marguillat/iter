@@ -1,12 +1,38 @@
 package database
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 )
+
+func TestPassportExampleDecodesFromJSON(t *testing.T) {
+	data, err := os.ReadFile("../docs/patagonial.example.json")
+	if err != nil {
+		t.Fatalf("read passport example: %v", err)
+	}
+
+	var passport DigitalProductPassport
+	if err := json.Unmarshal(data, &passport); err != nil {
+		t.Fatalf("decode passport example: %v", err)
+	}
+
+	if passport.Product.Gtin != "884993074531" {
+		t.Errorf("expected GTIN 884993074531, got %q", passport.Product.Gtin)
+	}
+	if passport.Commercial.PurchasePrice.Amount != 129 {
+		t.Errorf("expected purchase amount 129, got %v", passport.Commercial.PurchasePrice.Amount)
+	}
+	if len(passport.MaterialComposition.Outer) != 1 {
+		t.Errorf("expected one outer material, got %d", len(passport.MaterialComposition.Outer))
+	}
+	if len(passport.Lifecycle.StatusHistory) != 3 {
+		t.Errorf("expected three lifecycle events, got %d", len(passport.Lifecycle.StatusHistory))
+	}
+}
 
 // Helper to reset the global state between independent test runs
 func resetSingleton() {
