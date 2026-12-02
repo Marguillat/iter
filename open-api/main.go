@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"iter-api/database"
 	"iter-api/utils"
@@ -11,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/healthcheck"
 	"github.com/gofiber/fiber/v3/middleware/logger"
+	"github.com/jackc/pgx/v5"
 )
 
 func main() {
@@ -44,6 +46,9 @@ func main() {
 			}
 			getPassportResponse, err := database.GetProductByGTIN(DB.CurrentConn, c.Params("gtin"), c.Query("serial"))
 			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return c.Status(404).JSON(utils.NotFoundMessage)
+				}
 				log.Printf("Error while requesting passport to db: %e", err)
 				return c.Status(503).JSON(utils.InternalServerError)
 			}

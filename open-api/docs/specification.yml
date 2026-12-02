@@ -10,7 +10,7 @@ paths:
   /api/dpp/{gtin}:
     get:
       summary: Get passport
-      description: Retrieve passports matching a GTIN, optionally narrowed to a serial number.
+      description: Retrieve one passport matching a GTIN, optionally narrowed to a serial number.
       parameters:
         - in: path
           name: gtin
@@ -28,13 +28,13 @@ paths:
             example: PAT-2025-BSW-1234
       responses:
         '200':
-          description: Matching passports; an empty array means no passport matched.
+          description: The matching passport.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DigitalProductPassport'
+                $ref: '#/components/schemas/DigitalProductPassport'
+        '404':
+          description: No passport matched the supplied GTIN and serial number.
         '503':
           description: The passport database is unavailable or the request could not be completed.
 components:
