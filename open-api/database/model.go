@@ -102,6 +102,14 @@ type MaterialItem struct {
 	Role         string  `json:"role"`
 }
 
+// SubstanceOfConcern describes a regulated or hazardous substance in a product
+type SubstanceOfConcern struct {
+	SubstanceName        string  `json:"substanceName"`
+	CasNumber            string  `json:"casNumber"`
+	ConcentrationPercent float64 `json:"concentrationPercent"`
+	LocationInProduct    string  `json:"locationInProduct"`
+}
+
 // RecycledContent describes recycled material metadata
 type RecycledContent struct {
 	TotalSharePercent float64 `json:"totalSharePercent"`
@@ -110,10 +118,10 @@ type RecycledContent struct {
 
 // MaterialComposition groups material-related data
 type MaterialComposition struct {
-	Outer               []MaterialItem  `json:"outer"`
-	Claims              []string        `json:"claims"`
-	SubstancesOfConcern []string        `json:"substancesOfConcern"`
-	RecycledContent     RecycledContent `json:"recycledContent"`
+	Outer               []MaterialItem       `json:"outer"`
+	Claims              []string             `json:"claims"`
+	SubstancesOfConcern []SubstanceOfConcern `json:"substancesOfConcern"`
+	RecycledContent     RecycledContent      `json:"recycledContent"`
 }
 
 // Repairability describes repair support status
