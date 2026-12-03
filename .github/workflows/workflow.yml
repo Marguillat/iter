@@ -18,8 +18,6 @@ jobs:
   open-API:
     uses: ./.github/workflows/open-API.yml
     secrets: inherit
-    with:
-      GH_TOKEN: ${{ github.token }}
     permissions:
       contents: read
       packages: write
