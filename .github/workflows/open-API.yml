@@ -2,10 +2,6 @@ name: Workflow Iter
 
 on:
   workflow_call:
-    inputs:
-      GH_TOKEN:
-        required: true
-        type: string
     secrets:
       SNYK_TOKEN:
         required: true
@@ -89,7 +85,7 @@ jobs:
         with:
           registry: ${{ env.registry }}
           username: ${{ github.actor }}
-          password: ${{ inputs.GH_TOKEN }}
+          password: ${{ github.token }}
 
       - name: PrepareReg Names # Pour virer les majuscule de con
         run: |
