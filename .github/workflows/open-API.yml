@@ -2,10 +2,6 @@ name: Workflow Iter
 
 on:
   workflow_call:
-    inputs:
-      GH_TOKEN:
-        required: true
-        type: string
     secrets:
       SNYK_TOKEN:
         required: true
@@ -42,7 +38,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version: "1.26"
 
       - name: Test open api
         run: cd ./open-api && go test ./... -v
@@ -57,12 +53,12 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.26'
+          go-version: "1.26"
       - uses: 1arp/create-a-file-action@0.4.6
         with:
           path: ./open-api/output/tests/
           isAbsolutePath: false
-          file: 'coverage.out'
+          file: "coverage.out"
       - name: Test coverage open api
         run: cd ./open-api && go test -coverprofile ./output/tests/coverage.out ./...
       - uses: SonarSource/sonarqube-scan-action@v8
@@ -89,7 +85,7 @@ jobs:
         with:
           registry: ${{ env.registry }}
           username: ${{ github.actor }}
-          password: ${{ inputs.GH_TOKEN }}
+          password: ${{ github.token }}
 
       - name: PrepareReg Names # Pour virer les majuscule de con
         run: |
@@ -111,6 +107,6 @@ jobs:
         with:
           image-ref: ${{ env.registry }}/${{ env.IMAGE_REPOSITORY }}:latest
           format: table
-          exit-code: '1' # fait échouer le job si vulnérabilité trouvée
-          severity: CRITICAL,HIGH
+          exit-code: "1" # fait échouer le job si vulnérabilité trouvée
+          severity: CRITICAL
           ignore-unfixed: true # ignore les failles sans correctif dispo

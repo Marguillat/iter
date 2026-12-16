@@ -19,6 +19,12 @@ var NoRouteMessage fiber.Map = fiber.Map{
 	"version":  "1.0.0",
 }
 
+var NotFoundMessage fiber.Map = fiber.Map{
+	"status":   "ko",
+	"messages": "No passport found for the supplied identifiers.",
+	"version":  "1.0.0",
+}
+
 var InternalServerError fiber.Map = fiber.Map{
 	"status":   "ko",
 	"messages": "Internal server error, bruh",

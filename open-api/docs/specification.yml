@@ -5,288 +5,458 @@ info:
   version: 0.0.1
 servers:
   - url: http://api.example.com/v1
-    description: Current production server for ITER open dpp api
+    description: Current production server for ITER open DPP API
 paths:
   /api/dpp/{gtin}:
     get:
-      summary: 'Get passport'
-      description: 'Retrieve a passport'
+      summary: Get passport
+      description: Retrieve one passport matching a GTIN, optionally narrowed to a serial number.
       parameters:
         - in: path
           name: gtin
           required: true
-          schema: { type: string, example: '884993074531' }
+          schema:
+            type: string
+            pattern: '^[0-9]{8,14}$'
+            example: '884993074531'
         - in: query
           name: serial
           required: false
-          schema: { type: string, example: 'PAT-2025-BSW-1234' }
+          description: Restrict the result to the matching product serial number.
+          schema:
+            type: string
+            example: PAT-2025-BSW-1234
       responses:
-        200:
-          description: 'Successful response'
+        '200':
+          description: The matching passport.
           content:
             application/json:
               schema:
-                type: 'object'
-                properties:
-                  passportId:
-                    type: 'string'
-                  product:
-                    type: 'object'
-                    properties:
-                      name:
-                        type: 'string'
-                      title:
-                        type: 'object'
-                        properties:
-                          en:
-                            type: 'string'
-                          fr:
-                            type: 'string'
-                        required:
-                          - 'en'
-                          - 'fr'
-                      description:
-                        type: 'object'
-                        properties:
-                          en:
-                            type: 'string'
-                          fr:
-                            type: 'string'
-                        required:
-                          - 'en'
-                          - 'fr'
-                      brand:
-                        type: 'string'
-                      sku:
-                        type: 'string'
-                      gtin:
-                        type: 'string'
-                      digitalLink:
-                        type: 'string'
-                      granularityLevel:
-                        type: 'string'
-                      serialNumber:
-                        type: 'string'
-                      color:
-                        type: 'string'
-                      size:
-                        type: 'string'
-                    required:
-                      - 'name'
-                      - 'title'
-                      - 'description'
-                      - 'brand'
-                      - 'sku'
-                      - 'gtin'
-                      - 'digitalLink'
-                      - 'granularityLevel'
-                      - 'serialNumber'
-                      - 'color'
-                      - 'size'
-                  manufacturing:
-                    type: 'object'
-                    properties:
-                      date:
-                        type: 'string'
-                      location:
-                        type: 'string'
-                      manufacturer:
-                        type: 'object'
-                        properties:
-                          name:
-                            type: 'string'
-                          url:
-                            type: 'string'
-                          gln:
-                            type: 'string'
-                          address:
-                            type: 'object'
-                            properties:
-                              locality:
-                                type: 'string'
-                              region:
-                                type: 'string'
-                              country:
-                                type: 'string'
-                            required:
-                              - 'locality'
-                              - 'region'
-                              - 'country'
-                        required:
-                          - 'name'
-                          - 'url'
-                          - 'gln'
-                          - 'address'
-                    required:
-                      - 'date'
-                      - 'location'
-                      - 'manufacturer'
-                  commercial:
-                    type: 'object'
-                    properties:
-                      retailer:
-                        type: 'object'
-                        properties:
-                          name:
-                            type: 'string'
-                          url:
-                            type: 'string'
-                          gln:
-                            type: 'string'
-                        required:
-                          - 'name'
-                          - 'url'
-                          - 'gln'
-                      purchaseDate:
-                        type: 'string'
-                      purchasePrice:
-                        type: 'object'
-                        properties:
-                          amount:
-                            type: 'integer'
-                          currency:
-                            type: 'string'
-                        required:
-                          - 'amount'
-                          - 'currency'
-                      warranty:
-                        type: 'object'
-                        properties:
-                          type:
-                            type: 'string'
-                          status:
-                            type: 'string'
-                          startDate:
-                            type: 'string'
-                          endDate:
-                            type: 'string'
-                          durationMonths:
-                            type: 'integer'
-                        required:
-                          - 'type'
-                          - 'status'
-                          - 'startDate'
-                          - 'endDate'
-                          - 'durationMonths'
-                    required:
-                      - 'retailer'
-                      - 'purchaseDate'
-                      - 'purchasePrice'
-                      - 'warranty'
-                  sustainability:
-                    type: 'object'
-                    properties:
-                      recyclingInstructions:
-                        type: 'object'
-                        properties:
-                          en:
-                            type: 'string'
-                          fr:
-                            type: 'string'
-                          url:
-                            type: 'string'
-                        required:
-                          - 'en'
-                          - 'fr'
-                          - 'url'
-                    required:
-                      - 'recyclingInstructions'
-                  care:
-                    type: 'object'
-                    properties:
-                      document:
-                        type: 'object'
-                        properties:
-                          name:
-                            type: 'object'
-                            properties:
-                              en:
-                                type: 'string'
-                              fr:
-                                type: 'string'
-                            required:
-                              - 'en'
-                              - 'fr'
-                          description:
-                            type: 'object'
-                            properties:
-                              en:
-                                type: 'string'
-                              fr:
-                                type: 'string'
-                            required:
-                              - 'en'
-                              - 'fr'
-                          url:
-                            type: 'string'
-                        required:
-                          - 'name'
-                          - 'description'
-                          - 'url'
-                    required:
-                      - 'document'
-                  status:
-                    type: 'object'
-                    properties:
-                      productStatus:
-                        type: 'string'
-                      date:
-                        type: 'string'
-                    required:
-                      - 'productStatus'
-                      - 'date'
-                  lifecycle:
-                    type: 'object'
-                    properties:
-                      stageName:
-                        type: 'string'
-                      stageDate:
-                        type: 'string'
-                    required:
-                      - 'stageName'
-                      - 'stageDate'
-                  consumer:
-                    type: 'object'
-                    properties:
-                      name:
-                        type: 'string'
-                      email:
-                        type: 'string'
-                    required:
-                      - 'name'
-                      - 'email'
-                  links:
-                    type: 'object'
-                    properties:
-                      self:
-                        type: 'string'
-                      jsonld:
-                        type: 'string'
-                      ttl:
-                        type: 'string'
-                      public:
-                        type: 'string'
-                      oauth:
-                        type: 'string'
-                    required:
-                      - 'self'
-                      - 'jsonld'
-                      - 'ttl'
-                      - 'public'
-                      - 'oauth'
-                required:
-                  - 'passportId'
-                  - 'product'
-                  - 'manufacturing'
-                  - 'commercial'
-                  - 'sustainability'
-                  - 'care'
-                  - 'status'
-                  - 'lifecycle'
-                  - 'consumer'
-                  - 'links'
-            application/ld+json:
-              schema:
-
+                $ref: '#/components/schemas/DigitalProductPassport'
+        '404':
+          description: No passport matched the supplied GTIN and serial number.
+        '503':
+          description: The passport database is unavailable or the request could not be completed.
 components:
   schemas:
+    DigitalProductPassport:
+      type: object
+      properties:
+        passportId:
+          type: string
+          format: uri
+        passportType:
+          type: string
+        schemaContext:
+          type: string
+        access:
+          $ref: '#/components/schemas/Access'
+        product:
+          $ref: '#/components/schemas/Product'
+        identifiers:
+          $ref: '#/components/schemas/Identifiers'
+        manufacturing:
+          $ref: '#/components/schemas/Manufacturing'
+        commercial:
+          $ref: '#/components/schemas/Commercial'
+        materialComposition:
+          $ref: '#/components/schemas/MaterialComposition'
+        performance:
+          $ref: '#/components/schemas/Performance'
+        sustainability:
+          $ref: '#/components/schemas/Sustainability'
+        care:
+          $ref: '#/components/schemas/Care'
+        lifecycle:
+          $ref: '#/components/schemas/Lifecycle'
+        status:
+          $ref: '#/components/schemas/Status'
+        consumer:
+          $ref: '#/components/schemas/Consumer'
+        documentation:
+          $ref: '#/components/schemas/Documentation'
+        links:
+          $ref: '#/components/schemas/Links'
+      required:
+        - passportId
+        - passportType
+        - schemaContext
+        - access
+        - product
+        - identifiers
+        - manufacturing
+        - commercial
+        - materialComposition
+        - performance
+        - sustainability
+        - care
+        - lifecycle
+        - status
+        - consumer
+        - documentation
+        - links
+    Access:
+      type: object
+      properties:
+        public:
+          type: boolean
+        professional:
+          type: boolean
+        authority:
+          type: boolean
+      required: [public, professional, authority]
+    LocalizedString:
+      type: object
+      additionalProperties:
+        type: string
+      example:
+        en: Patagonia Better Sweater Jacket
+        fr: Veste Patagonia Better Sweater
+    Product:
+      type: object
+      properties:
+        name:
+          type: string
+        title:
+          $ref: '#/components/schemas/LocalizedString'
+        description:
+          $ref: '#/components/schemas/LocalizedString'
+        brand:
+          type: string
+        sku:
+          type: string
+        gtin:
+          type: string
+        digitalLink:
+          type: string
+          format: uri
+        granularityLevel:
+          type: string
+          enum: [model, batch, serial]
+        serialNumber:
+          type: string
+        color:
+          type: string
+        size:
+          type: string
+      required:
+        - name
+        - title
+        - description
+        - brand
+        - sku
+        - gtin
+        - digitalLink
+        - granularityLevel
+        - serialNumber
+        - color
+        - size
+    Carrier:
+      type: object
+      properties:
+        type:
+          type: string
+        resolvedUrl:
+          type: string
+          format: uri
+      required: [type, resolvedUrl]
+    Identifiers:
+      type: object
+      properties:
+        gtin:
+          type: string
+        sku:
+          type: string
+        serialNumber:
+          type: string
+        digitalLink:
+          type: string
+          format: uri
+        carrier:
+          $ref: '#/components/schemas/Carrier'
+      required: [gtin, sku, serialNumber, digitalLink, carrier]
+    Address:
+      type: object
+      properties:
+        locality:
+          type: string
+        region:
+          type: string
+        country:
+          type: string
+      required: [locality, region, country]
+    Manufacturer:
+      type: object
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        gln:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+      required: [name, url, gln, address]
+    Manufacturing:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        location:
+          type: string
+        manufacturer:
+          $ref: '#/components/schemas/Manufacturer'
+      required: [date, location, manufacturer]
+    Retailer:
+      type: object
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        gln:
+          type: string
+      required: [name, url, gln]
+    Price:
+      type: object
+      properties:
+        amount:
+          type: number
+          format: double
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+      required: [amount, currency]
+    Warranty:
+      type: object
+      properties:
+        type:
+          type: string
+        status:
+          type: string
+          enum: [active, expired, void]
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        durationMonths:
+          type: integer
+      required: [type, status, startDate, endDate, durationMonths]
+    Commercial:
+      type: object
+      properties:
+        retailer:
+          $ref: '#/components/schemas/Retailer'
+        purchaseDate:
+          type: string
+          format: date
+        purchasePrice:
+          $ref: '#/components/schemas/Price'
+        warranty:
+          $ref: '#/components/schemas/Warranty'
+      required: [retailer, purchaseDate, purchasePrice, warranty]
+    MaterialItem:
+      type: object
+      properties:
+        material:
+          type: string
+        sharePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        role:
+          type: string
+      required: [material, sharePercent, role]
+    SubstanceOfConcern:
+      type: object
+      properties:
+        substanceName:
+          type: string
+        casNumber:
+          type: string
+        concentrationPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        locationInProduct:
+          type: string
+      required: [substanceName, casNumber, concentrationPercent, locationInProduct]
+    RecycledContent:
+      type: object
+      properties:
+        totalSharePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        method:
+          type: string
+      required: [totalSharePercent, method]
+    MaterialComposition:
+      type: object
+      properties:
+        outer:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialItem'
+        claims:
+          type: array
+          items:
+            type: string
+        substancesOfConcern:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubstanceOfConcern'
+        recycledContent:
+          $ref: '#/components/schemas/RecycledContent'
+      required: [outer, claims, substancesOfConcern, recycledContent]
+    Repairability:
+      type: object
+      properties:
+        status:
+          type: string
+        notes:
+          type: string
+      required: [status, notes]
+    Performance:
+      type: object
+      properties:
+        intendedUse:
+          type: string
+        careDurability:
+          type: array
+          items:
+            type: string
+        repairability:
+          $ref: '#/components/schemas/Repairability'
+      required: [intendedUse, careDurability, repairability]
+    RecyclingInstructions:
+      type: object
+      properties:
+        en:
+          type: string
+        fr:
+          type: string
+        url:
+          type: string
+          format: uri
+      required: [en, fr, url]
+    TakeBack:
+      type: object
+      properties:
+        available:
+          type: boolean
+        program:
+          type: string
+      required: [available, program]
+    EndOfLife:
+      type: object
+      properties:
+        preferredRoute:
+          type: string
+        secondaryRoute:
+          type: string
+      required: [preferredRoute, secondaryRoute]
+    Sustainability:
+      type: object
+      properties:
+        recyclingInstructions:
+          $ref: '#/components/schemas/RecyclingInstructions'
+        takeBack:
+          $ref: '#/components/schemas/TakeBack'
+        endOfLife:
+          $ref: '#/components/schemas/EndOfLife'
+      required: [recyclingInstructions, takeBack, endOfLife]
+    CareDocument:
+      type: object
+      properties:
+        name:
+          $ref: '#/components/schemas/LocalizedString'
+        description:
+          $ref: '#/components/schemas/LocalizedString'
+        url:
+          type: string
+          format: uri
+      required: [name, description, url]
+    Care:
+      type: object
+      properties:
+        document:
+          $ref: '#/components/schemas/CareDocument'
+      required: [document]
+    LifecycleEvent:
+      type: object
+      properties:
+        status:
+          type: string
+        date:
+          type: string
+          format: date
+      required: [status, date]
+    Lifecycle:
+      type: object
+      properties:
+        stageName:
+          type: string
+        stageDate:
+          type: string
+          format: date
+        statusHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/LifecycleEvent'
+      required: [stageName, stageDate, statusHistory]
+    Status:
+      type: object
+      properties:
+        productStatus:
+          type: string
+        date:
+          type: string
+          format: date
+      required: [productStatus, date]
+    Consumer:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+      required: [name, email]
+    PublicDocument:
+      type: object
+      properties:
+        type:
+          type: string
+        url:
+          type: string
+          format: uri
+      required: [type, url]
+    Documentation:
+      type: object
+      properties:
+        publicDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicDocument'
+      required: [publicDocuments]
+    Links:
+      type: object
+      properties:
+        self:
+          type: string
+        jsonld:
+          type: string
+        ttl:
+          type: string
+        public:
+          type: string
+        oauth:
+          type: string
+      required: [self, jsonld, ttl, public, oauth]
