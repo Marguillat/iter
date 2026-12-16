@@ -1,5 +1,8 @@
+"use client"
+
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 
 import {
   AuthShell,
@@ -13,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 
 export default function Signup() {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [accepted, setAccepted] = useState(false)
   const [password, setPassword] = useState("")
   const validPassword = password.length >= 8 && /\d/.test(password)
@@ -28,7 +31,7 @@ export default function Signup() {
         className="flex flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault()
-          if (accepted && validPassword) navigate("/dashboard")
+          if (accepted && validPassword) router.push("/dashboard")
         }}
       >
         <div className="flex flex-col gap-4">
@@ -76,7 +79,7 @@ export default function Signup() {
               className="mt-0.5"
             />
             <span>
-              J'accepte les conditions générales d'utilisation et la politique
+              J’accepte les conditions générales d’utilisation et la politique
               de confidentialité.
             </span>
           </div>
@@ -93,7 +96,7 @@ export default function Signup() {
       <GoogleButton />
       <p className="text-center text-sm text-muted-foreground">
         Vous avez déjà un compte ?{" "}
-        <Link to="/login" className="font-medium text-foreground">
+        <Link href="/login" className="font-medium text-foreground">
           Se connecter
         </Link>
       </p>

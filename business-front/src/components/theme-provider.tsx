@@ -1,4 +1,5 @@
-/* eslint-disable react-refresh/only-export-components */
+"use client"
+
 import * as React from "react"
 
 type Theme = "dark" | "light" | "system"
@@ -84,14 +85,18 @@ export function ThemeProvider({
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
+  // localStorage n'existe pas cote serveur : on part du theme par defaut
+  // puis on relit la preference enregistree une fois monte dans le navigateur.
+  const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+
+  React.useEffect(() => {
     const storedTheme = localStorage.getItem(storageKey)
     if (isTheme(storedTheme)) {
-      return storedTheme
+      // Lecture unique apres hydratation : localStorage est indisponible au rendu serveur.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setThemeState(storedTheme)
     }
-
-    return defaultTheme
-  })
+  }, [storageKey])
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {

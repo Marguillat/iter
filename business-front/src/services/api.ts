@@ -1,6 +1,6 @@
 import type { Passport, ProductSummary } from "@/types"
 
-const baseUrl: string = import.meta.env.VITE_OPEN_API_URL
+const baseUrl = process.env.NEXT_PUBLIC_OPEN_API_URL ?? ""
 
 export class ApiError extends Error {
   status: number

@@ -1,5 +1,8 @@
+"use client"
+
 import { useMemo, useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   ChevronLeft,
   ChevronRight,
@@ -25,8 +28,8 @@ type Filters = { category: string; status: "" | ProductStatus; country: string }
 const noFilters: Filters = { category: "", status: "", country: "" }
 
 export default function Products() {
-  const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const router = useRouter()
+  const params = useSearchParams()
   const { products } = useProducts()
   const [query, setQuery] = useState(params.get("q") ?? "")
   const [filtersOpen, setFiltersOpen] = useState(params.get("filters") === "1")
@@ -97,7 +100,7 @@ export default function Products() {
           size="lg"
           className="px-4"
           nativeButton={false}
-          render={<Link to="/products/new" />}
+          render={<Link href="/products/new" />}
         >
           <Plus />
           Nouveau produit
@@ -106,7 +109,7 @@ export default function Products() {
 
       <Card className="gap-4 px-6 pt-6 pb-3 shadow-xs">
         {products.length === 0 ? (
-          <EmptyProducts onCreate={() => navigate("/products/new")} />
+          <EmptyProducts onCreate={() => router.push("/products/new")} />
         ) : (
           <>
             <ProductsTable products={rows} />

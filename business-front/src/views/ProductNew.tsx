@@ -1,5 +1,8 @@
+"use client"
+
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,8 +30,8 @@ const REVIEW = dppSections.length
 
 // "?resume=1" reprend un brouillon pre-rempli (variante "Resume" de la maquette).
 export default function ProductNew() {
-  const navigate = useNavigate()
-  const resume = new URLSearchParams(window.location.search).has("resume")
+  const router = useRouter()
+  const resume = useSearchParams().has("resume")
   const [values, setValues] = useState<DppValues>(() =>
     resume ? { ...sampleValues, lot: "", warranty: "", sds: "" } : {}
   )
@@ -179,7 +182,7 @@ export default function ProductNew() {
                 size="lg"
                 className="px-4"
                 disabled={incompleteSteps.length > 0}
-                onClick={() => navigate("/products?created=1")}
+                onClick={() => router.push("/products?created=1")}
               >
                 Générer mon DPP
                 <ArrowRight />
@@ -360,7 +363,7 @@ export default function ProductNew() {
                 <Button
                   variant="ghost"
                   nativeButton={false}
-                  render={<Link to="/products" />}
+                  render={<Link href="/products" />}
                 >
                   <ArrowLeft />
                   Annuler

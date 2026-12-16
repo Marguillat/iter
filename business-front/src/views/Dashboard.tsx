@@ -1,5 +1,8 @@
+"use client"
+
 import { useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   Check,
   Download,
@@ -59,7 +62,7 @@ function StatCard({
 }
 
 export default function Dashboard() {
-  const navigate = useNavigate()
+  const router = useRouter()
   const { products } = useProducts()
   const [query, setQuery] = useState("")
   const [empty, setEmpty] = useState(false)
@@ -93,7 +96,7 @@ export default function Dashboard() {
           size="lg"
           className="px-4"
           nativeButton={false}
-          render={<Link to="/products/new" />}
+          render={<Link href="/products/new" />}
         >
           <Plus />
           Nouveau produit
@@ -154,7 +157,7 @@ export default function Dashboard() {
               variant="outline"
               className="h-8 px-3"
               nativeButton={false}
-              render={<Link to="/products" />}
+              render={<Link href="/products" />}
             >
               Tout voir
             </Button>
@@ -175,7 +178,7 @@ export default function Dashboard() {
                 size="lg"
                 className="px-4"
                 nativeButton={false}
-                render={<Link to="/products?filters=1" />}
+                render={<Link href="/products?filters=1" />}
               >
                 <Filter />
                 Filtrer
@@ -184,7 +187,7 @@ export default function Dashboard() {
                 size="lg"
                 className="px-4"
                 nativeButton={false}
-                render={<Link to="/products/new" />}
+                render={<Link href="/products/new" />}
               >
                 <Plus />
                 Nouveau produit
@@ -193,7 +196,7 @@ export default function Dashboard() {
           )}
         </div>
         {shown.length === 0 ? (
-          <EmptyProducts onCreate={() => navigate("/products/new")} />
+          <EmptyProducts onCreate={() => router.push("/products/new")} />
         ) : (
           <ProductsTable products={recent} firstColumn="Produits" />
         )}

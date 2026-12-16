@@ -1,4 +1,4 @@
-import { Link } from "react-router"
+import Link from "next/link"
 
 import { StatusBadge } from "@/components/app/status-badge"
 import { Badge } from "@/components/ui/badge"
@@ -37,7 +37,7 @@ export function ProductsTable({
           <TableRow key={p.id} className="hover:bg-muted/40">
             <TableCell>
               <Link
-                to={`/products/${encodeURIComponent(p.id.replace("#", ""))}`}
+                href={`/products/${encodeURIComponent(p.id.replace("#", ""))}`}
                 className="flex items-center gap-2"
               >
                 <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-base">

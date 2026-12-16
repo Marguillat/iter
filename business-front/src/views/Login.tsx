@@ -1,5 +1,8 @@
+"use client"
+
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
 
 import {
   AuthShell,
@@ -11,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 export default function Login() {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
 
@@ -25,7 +28,7 @@ export default function Login() {
         className="flex flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault()
-          navigate("/dashboard")
+          router.push("/dashboard")
         }}
       >
         <div className="flex flex-col gap-4">
@@ -58,7 +61,7 @@ export default function Login() {
       <GoogleButton />
       <p className="text-center text-sm text-muted-foreground">
         Vous n’avez pas de compte ?{" "}
-        <Link to="/signup" className="font-medium text-foreground">
+        <Link href="/signup" className="font-medium text-foreground">
           Créer un compte
         </Link>
       </p>

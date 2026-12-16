@@ -1,5 +1,7 @@
+"use client"
+
 import { useState } from "react"
-import { Link, useParams } from "react-router"
+import Link from "next/link"
 import {
   ChevronRight,
   Copy,
@@ -23,8 +25,7 @@ import {
 
 type Version = { n: number; date: string; note: string }
 
-export default function ProductDetail() {
-  const { id = "" } = useParams()
+export default function ProductDetail({ id }: { id: string }) {
   const [values, setValues] = useState<DppValues>(sampleValues)
   const [draft, setDraft] = useState<DppValues>(values)
   const [editing, setEditing] = useState(false)
@@ -35,7 +36,7 @@ export default function ProductDetail() {
   ])
   const [copied, setCopied] = useState(false)
 
-  const url = `${import.meta.env.VITE_OPEN_FRONT_URL ?? "http://localhost:5173"}/passport/${encodeURIComponent(id)}`
+  const url = `${process.env.NEXT_PUBLIC_OPEN_FRONT_URL ?? "http://localhost:5173"}/passport/${encodeURIComponent(id)}`
   const nextVersion = versions.length + 1
   const incomplete = dppSections.filter((s) => missingFields(s, values).length)
 
@@ -62,7 +63,7 @@ export default function ProductDetail() {
   return (
     <>
       <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Link to="/products" className="hover:text-foreground">
+        <Link href="/products" className="hover:text-foreground">
           Produits
         </Link>
         <ChevronRight className="size-3.5" />

@@ -1,3 +1,5 @@
+"use client"
+
 import { CircleCheck, CreditCard, Download } from "lucide-react"
 
 import { PageHeader } from "@/components/app/page-header"
@@ -101,10 +103,10 @@ export default function Billing() {
           footer={
             <>
               <Button variant="outline" size="lg" className="px-4">
-                Gérer l'abonnement
+                Gérer l’abonnement
               </Button>
               <Button size="lg" className="px-4">
-                Changer d'offre
+                Changer d’offre
               </Button>
             </>
           }
