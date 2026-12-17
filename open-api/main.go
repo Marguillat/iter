@@ -6,7 +6,6 @@ import (
 	"iter-api/database"
 	"iter-api/utils"
 	"log"
-	"time"
 
 	"github.com/gofiber/contrib/v3/monitor"
 	"github.com/gofiber/fiber/v3"

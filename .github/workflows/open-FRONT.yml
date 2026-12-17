@@ -2,30 +2,34 @@ name: open-FRONT
 
 on:
   workflow_call:
-    secrets:
-      SNYK_TOKEN:
-        required: true
 
 jobs:
-  security:
-    name: Snyk Scan FRONT
+  test:
+    name: Lint, typecheck, audit and build open front
     runs-on: ubuntu-latest
-    environment: FRONT
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-
+          node-version: 22
+          cache: npm
+          cache-dependency-path: open-front/package-lock.json
       - name: Install dependencies
-        run: cd open-front && npm ci
-
-      - name: Run Security Checks
-        uses: snyk/actions/node@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          command: monitor
-          args: --file=open-front/package.json
+        working-directory: open-front
+        run: npm ci
+      - name: Audit dependencies
+        working-directory: open-front
+        run: npm audit --audit-level=high
+      - name: Lint
+        working-directory: open-front
+        run: npm run lint
+      - name: Typecheck
+        working-directory: open-front
+        run: npm run typecheck
+      - name: Build
+        working-directory: open-front
+        run: npm run build
+      - name: Build container image
+        run: docker build --build-arg VITE_OPEN_API_URL=http://localhost:8081 --tag open-front:ci ./open-front
