@@ -1,5 +1,8 @@
+"use client"
+
 import { useState } from "react"
-import { NavLink, Outlet, useNavigate } from "react-router"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
   ChevronDown,
@@ -54,6 +57,7 @@ function AppSidebar({
   onToggle?: () => void
   onNavigate?: () => void
 }) {
+  const pathname = usePathname()
   return (
     <div className="flex h-full flex-col border-r bg-sidebar">
       <div
@@ -83,25 +87,29 @@ function AppSidebar({
               </p>
             )}
             <ul className="flex flex-col gap-1">
-              {group.items.map(({ to, label, icon: Icon }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    title={collapsed ? label : undefined}
-                    onClick={onNavigate}
-                    className={({ isActive }) =>
-                      cn(
+              {group.items.map(({ to, label, icon: Icon }) => {
+                // Meme regle que NavLink : actif sur la route et ses sous-routes.
+                const isActive =
+                  pathname === to || pathname.startsWith(`${to}/`)
+                return (
+                  <li key={to}>
+                    <Link
+                      href={to}
+                      title={collapsed ? label : undefined}
+                      onClick={onNavigate}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
                         "flex h-8 items-center gap-2 rounded-md px-3 text-sm text-[#404040] transition-colors hover:bg-sidebar-accent",
                         collapsed && "justify-center px-0",
                         isActive && "bg-sidebar-accent"
-                      )
-                    }
-                  >
-                    <Icon className="size-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{label}</span>}
-                  </NavLink>
-                </li>
-              ))}
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         ))}
@@ -129,7 +137,7 @@ function AppSidebar({
 }
 
 function SiteHeader({ onMenu }: { onMenu: () => void }) {
-  const navigate = useNavigate()
+  const router = useRouter()
   const [query, setQuery] = useState("")
   return (
     <header className="flex items-center justify-between gap-4 border-b bg-background px-4 py-4 sm:px-8">
@@ -147,7 +155,7 @@ function SiteHeader({ onMenu }: { onMenu: () => void }) {
           className="flex h-9 w-full max-w-[324px] items-center gap-2 rounded-lg border bg-background px-3 shadow-xs"
           onSubmit={(e) => {
             e.preventDefault()
-            navigate(`/products?q=${encodeURIComponent(query)}`)
+            router.push(`/products?q=${encodeURIComponent(query)}`)
           }}
         >
           <Search className="size-4 text-muted-foreground" />
@@ -181,7 +189,11 @@ function SiteHeader({ onMenu }: { onMenu: () => void }) {
   )
 }
 
-export default function AppLayout() {
+export default function AppLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -214,8 +226,8 @@ export default function AppLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <SiteHeader onMenu={() => setMobileOpen(true)} />
-        <main className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-8">
-          <Outlet />
+        <main className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-8 *:shrink-0">
+          {children}
         </main>
       </div>
     </div>
