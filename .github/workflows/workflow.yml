@@ -44,6 +44,13 @@ jobs:
 
   open-FRONT:
     uses: ./.github/workflows/open-FRONT.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  business-FRONT:
+    uses: ./.github/workflows/business-FRONT.yml
+    secrets: inherit
     permissions:
       contents: read
 

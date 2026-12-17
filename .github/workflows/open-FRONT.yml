@@ -2,10 +2,40 @@ name: open-FRONT
 
 on:
   workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+      SONAR_HOST_URL:
+        required: false
 
 jobs:
-  test:
-    name: Lint, typecheck, audit and build open front
+  unit-tests:
+    name: Test and measure open front coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: open-front/package-lock.json
+      - name: Install dependencies
+        working-directory: open-front
+        run: npm ci
+      - name: Run unit tests with coverage
+        working-directory: open-front
+        run: npm run test:coverage
+      - name: Upload coverage for SonarQube
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-front-coverage
+          path: open-front/coverage/lcov.info
+          if-no-files-found: error
+
+  checks:
+    name: Audit, lint, typecheck and build open front
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -33,3 +63,38 @@ jobs:
         run: npm run build
       - name: Build container image
         run: docker build --build-arg VITE_OPEN_API_URL=http://localhost:8081 --tag open-front:ci ./open-front
+
+  quality:
+    name: Analyze open front with SonarQube
+    runs-on: ubuntu-latest
+    needs: [unit-tests]
+    environment: API
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Download test coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: open-front-coverage
+          path: open-front/coverage
+      # Configure SONAR_TOKEN and SONAR_HOST_URL in the API environment.
+      # Create a SonarQube project and set the repository variable SONAR_OPEN_FRONT_PROJECT_KEY.
+      - name: Analyze open front
+        uses: SonarSource/sonarqube-scan-action@v8
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' && vars.SONAR_OPEN_FRONT_PROJECT_KEY != '' }}
+        with:
+          projectBaseDir: open-front
+          args: >-
+            -Dsonar.projectKey=${{ vars.SONAR_OPEN_FRONT_PROJECT_KEY }}
+            -Dsonar.sources=src
+            -Dsonar.tests=tests
+            -Dsonar.test.inclusions=**/*.test.mjs
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+        env:
+          SONAR_TOKEN: ${{ env.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ env.SONAR_HOST_URL }}

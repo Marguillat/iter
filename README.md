@@ -49,7 +49,12 @@ réponses de limitation de débit. Le GTIN de test par défaut est
   les tests Go (race detector), `go vet`, `govulncheck` et les benchmarks k6
   composant/E2E plus un smoke test de charge. Le scénario de stress est validé
   par `k6 inspect` pour ne pas imposer une forte charge à chaque pull request.
-  Le workflow exécute aussi lint/typecheck/audit/build du front ouvert.
+  Le workflow exécute aussi lint/typecheck/audit/build des fronts ouvert et
+  business. Les tests Go et front génèrent leurs rapports de couverture, qui
+  sont publiés à SonarQube si `SONAR_TOKEN` et `SONAR_HOST_URL` sont définis
+  dans l'environnement GitHub `API`. Créer les projets Sonar front et définir
+  les variables dépôt `SONAR_OPEN_FRONT_PROJECT_KEY` et
+  `SONAR_BUSINESS_FRONT_PROJECT_KEY` pour activer leurs analyses.
 - Seul un push validé sur `main` publie l'image API sous le SHA du commit et
   `latest`, puis déclenche le déploiement. La protection de l'environnement
   GitHub `Production` peut exiger une approbation avant le déploiement.
