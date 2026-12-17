@@ -1,3 +1,5 @@
+import Image from "next/image"
+
 import { IterLogo } from "@/components/iter-logo"
 
 // Gabarit commun Login / Signup : formulaire a gauche, visuel et temoignage a droite.
@@ -13,7 +15,16 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <aside className="hidden flex-1 flex-col justify-end gap-6 bg-muted p-16 lg:flex">
-        <div className="min-h-0 flex-1 rounded-[10px] bg-gradient-to-br from-[#415954] via-[#6b7f63] to-[#8a9a5b]" />
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-[10px]">
+          <Image
+            src="/auth/store.jpg"
+            alt="Une commerçante remet un sac à une cliente dans sa boutique"
+            fill
+            priority
+            sizes="(min-width: 1024px) 50vw, 0px"
+            className="object-cover"
+          />
+        </div>
         <figure className="flex flex-col gap-2">
           <blockquote>
             « Avec Iter, nous avons publié les passeports numériques de toute
