@@ -7,10 +7,8 @@ import (
 	"iter-api/utils"
 	"os"
 	"sync"
-	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var lock = &sync.Mutex{}

@@ -1,67 +1,69 @@
 services:
-  swagger-ui:
-    image: docker.swagger.io/swaggerapi/swagger-ui:latest
-    container_name: iter_swagger_ui
-    environment:
-      SWAGGER_JSON: /swagger-ui/specification.yml
-    networks:
-      - public_network
-    volumes:
-      - ./open-api/docs/specification.yml:/swagger-ui/specification.yml
-
   open-dpp-api:
-    image: ghcr.io/marguillat/iter-open-api
-    container_name: open_dpp_api
+    image: ghcr.io/marguillat/iter:${IMAGE_TAG:?Set IMAGE_TAG to the release commit SHA}
+    restart: unless-stopped
     environment:
-      ITER_DATABASE_URL: postgresql://iter-user:iter-password@open-dpp-db-slave:5432/db-iter-open
+      ITER_DATABASE_URL: ${ITER_DATABASE_URL:?Set ITER_DATABASE_URL in the production environment}
     networks:
       - internal_network
       - public_network
     depends_on:
       open-dpp-db-slave:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
 
   open-dpp-db-main:
-    image: bitnami/postgresql:latest
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE to a pinned, approved PostgreSQL image}
     restart: unless-stopped
-    container_name: open_dpp_db_main
     environment:
       POSTGRESQL_PGAUDIT_LOG: READ,WRITE
       POSTGRESQL_REPLICATION_MODE: master
       POSTGRESQL_REPLICATION_USER: repl_user
-      POSTGRESQL_REPLICATION_PASSWORD: repl_password
+      POSTGRESQL_REPLICATION_PASSWORD: ${POSTGRESQL_REPLICATION_PASSWORD:?Set POSTGRESQL_REPLICATION_PASSWORD}
       POSTGRESQL_USERNAME: iter-user
-      POSTGRESQL_PASSWORD: iter-password
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:?Set POSTGRESQL_PASSWORD}
       POSTGRESQL_DATABASE: db-iter-open
     networks:
       - internal_network
     volumes:
-      - ./db/init:/docker-entrypoint-initdb.d
+      - ./db/init:/docker-entrypoint-initdb.d:ro
       - open_dpp_pg:/bitnami/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U iter-user -d db-iter-open']
+      test: ["CMD-SHELL", "pg_isready -U iter-user -d db-iter-open"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 30s
 
   open-dpp-db-slave:
-    image: bitnami/postgresql:latest
+    image: ${POSTGRES_IMAGE:?Set POSTGRES_IMAGE to a pinned, approved PostgreSQL image}
     restart: unless-stopped
-    container_name: open_dpp_db_slave
     environment:
       POSTGRESQL_USERNAME: iter-user
-      POSTGRESQL_PASSWORD: iter-password
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:?Set POSTGRESQL_PASSWORD}
       POSTGRESQL_MASTER_HOST: open-dpp-db-main
       POSTGRESQL_PGAUDIT_LOG: READ,WRITE
       POSTGRESQL_REPLICATION_MODE: slave
       POSTGRESQL_REPLICATION_USER: repl_user
-      POSTGRESQL_REPLICATION_PASSWORD: repl_password
+      POSTGRESQL_REPLICATION_PASSWORD: ${POSTGRESQL_REPLICATION_PASSWORD:?Set POSTGRESQL_REPLICATION_PASSWORD}
       POSTGRESQL_MASTER_PORT_NUMBER: 5432
     networks:
       - internal_network
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U iter-user -d db-iter-open']
+      test: ["CMD-SHELL", "pg_isready -U iter-user -d db-iter-open"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -73,8 +75,9 @@ services:
 networks:
   internal_network:
     driver: bridge
+    internal: true
   public_network:
-    external: true
+    driver: bridge
 
 volumes:
   open_dpp_pg:

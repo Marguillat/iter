@@ -8,11 +8,69 @@ Le lancement de l'application se fait en local avec docker:
 ```bash
 git clone git@github.com:Marguillat/iter.git
 cd iter
-# le reseau public_network est declare external dans compose.yml
-docker network create public_network
-# utilise le compose.yml
-docker compose up
+# Local-only example credentials; do not reuse them in production.
+cp .env.example .env
+# La stack de développement (API, BDD, front) et le gateway/Prometheus
+# démarrent ensemble ; seuls les ports de la machine locale sont exposés.
+docker compose -f compose.yml -f gateway.compose.yml up --build
 ```
+Le front business n'est pas démarré par défaut. Adminer est optionnel :
+`docker compose -f compose.yml -f gateway.compose.yml --profile tools up`.
+L'API est disponible sur `http://localhost:80`, le front sur
+`http://localhost:8080` et le gateway sur `http://localhost:8081`.
+
+### Benchmarks k6
+Après avoir démarré la stack locale, choisir un profil :
+
+```bash
+# Contrôles de composants et parcours E2E
+k6 run k6/benchmark.js
+
+# Charge réaliste : montée progressive à 5 utilisateurs, puis palier
+k6 run k6/load.js
+
+# Stress : montée progressive jusqu'à 150 utilisateurs
+k6 run k6/stress.js
+```
+
+Les profils de charge et de stress simulent une visite de la liste des produits,
+l'ouverture d'une page passeport et la lecture du passeport via le gateway,
+avec des pauses variables entre les actions. Le profil de stress n'impose pas
+de seuil de réussite, afin de faire apparaître la capacité maximale et les
+réponses de limitation de débit. Le GTIN de test par défaut est
+`884993074531`. Les URL et le profil sont configurables avec `API_URL`,
+`FRONT_URL`, `GATEWAY_URL`, `GTIN`, `K6_DURATION`, `COMPONENT_VUS` et
+`E2E_VUS` en les passant à k6 avec `-e`. Le profil de charge accepte aussi
+`LOAD_PEAK_VUS`, `LOAD_RAMP_DURATION`, `LOAD_HOLD_DURATION` et
+`LOAD_RAMP_DOWN_DURATION`.
+
+### CI et déploiement
+- Les pull requests et pushes sur `main` valident les deux Compose, lancent
+  les tests Go (race detector), `go vet`, `govulncheck` et les benchmarks k6
+  composant/E2E plus un smoke test de charge. Le scénario de stress est validé
+  par `k6 inspect` pour ne pas imposer une forte charge à chaque pull request.
+  Le workflow exécute aussi lint/typecheck/audit/build des fronts ouvert et
+  business. Les tests Go et front génèrent leurs rapports de couverture, qui
+  sont publiés à SonarQube si `SONAR_TOKEN` et `SONAR_HOST_URL` sont définis
+  dans l'environnement GitHub `API`. Créer les projets Sonar front et définir
+  les variables dépôt `SONAR_OPEN_FRONT_PROJECT_KEY` et
+  `SONAR_BUSINESS_FRONT_PROJECT_KEY` pour activer leurs analyses.
+- Seul un push validé sur `main` publie l'image API sous le SHA du commit et
+  `latest`, puis déclenche le déploiement. La protection de l'environnement
+  GitHub `Production` peut exiger une approbation avant le déploiement.
+- Sur le VPS, `compose.prod.yml` et `gateway.compose.yml` doivent être présents
+  dans `/home/ubuntu/apps/iter`. Définir dans son fichier `.env` un
+  `POSTGRES_IMAGE` approuvé et épinglé par version ou digest,
+  `POSTGRESQL_PASSWORD`, `POSTGRESQL_REPLICATION_PASSWORD` et
+  `ITER_DATABASE_URL` (avec les identifiants DB correspondants). Le workflow
+  fournit le tag SHA d'image. Le déploiement met à jour les conteneurs sans
+  arrêt préalable et conserve le volume PostgreSQL.
+- Les secrets de production ne doivent jamais reprendre les valeurs de
+  développement. Les ports de gateway et de Prometheus sont liés à localhost ;
+  les publier vers Internet doit être fait via un reverse proxy TLS géré par
+  l'infrastructure.
+- Le dépôt contient actuellement la stack open API et sa base passport ;
+  l'API et la base métier montrées sur le diagramme ne sont pas composées ici.
 ## Architecture visée:
 Architecture cloud visée :
 

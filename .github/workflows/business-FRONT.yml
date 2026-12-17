@@ -1,0 +1,108 @@
+name: business-FRONT
+
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+      SONAR_HOST_URL:
+        required: false
+
+jobs:
+  unit-tests:
+    name: Test and measure business front coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: business-front/package-lock.json
+      - name: Install dependencies
+        working-directory: business-front
+        run: npm ci
+      - name: Run unit tests with coverage
+        working-directory: business-front
+        run: npm run test:coverage
+      - name: Upload coverage for SonarQube
+        uses: actions/upload-artifact@v4
+        with:
+          name: business-front-coverage
+          path: business-front/coverage/lcov.info
+          if-no-files-found: error
+
+  checks:
+    name: Audit, lint, typecheck and build business front
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: business-front/package-lock.json
+      - name: Install dependencies
+        working-directory: business-front
+        run: npm ci
+      - name: Audit dependencies
+        working-directory: business-front
+        run: npm audit --audit-level=high
+      - name: Lint
+        working-directory: business-front
+        run: npm run lint
+      - name: Typecheck
+        working-directory: business-front
+        run: npm run typecheck
+      - name: Build
+        working-directory: business-front
+        env:
+          NEXT_PUBLIC_OPEN_API_URL: http://localhost:80
+          NEXT_PUBLIC_OPEN_FRONT_URL: http://localhost:8080
+        run: npm run build
+      - name: Build container image
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_OPEN_API_URL=http://localhost:80 \
+            --build-arg NEXT_PUBLIC_OPEN_FRONT_URL=http://localhost:8080 \
+            --tag business-front:ci \
+            ./business-front
+
+  quality:
+    name: Analyze business front with SonarQube
+    runs-on: ubuntu-latest
+    needs: [unit-tests]
+    environment: API
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Download test coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: business-front-coverage
+          path: business-front/coverage
+      # Configure SONAR_TOKEN and SONAR_HOST_URL in the API environment.
+      # Create a SonarQube project and set the repository variable SONAR_BUSINESS_FRONT_PROJECT_KEY.
+      - name: Analyze business front
+        uses: SonarSource/sonarqube-scan-action@v8
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' && vars.SONAR_BUSINESS_FRONT_PROJECT_KEY != '' }}
+        with:
+          projectBaseDir: business-front
+          args: >-
+            -Dsonar.projectKey=${{ vars.SONAR_BUSINESS_FRONT_PROJECT_KEY }}
+            -Dsonar.sources=src
+            -Dsonar.tests=tests
+            -Dsonar.test.inclusions=**/*.test.mjs
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+        env:
+          SONAR_TOKEN: ${{ env.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ env.SONAR_HOST_URL }}

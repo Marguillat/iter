@@ -1,14 +1,49 @@
 services:
   krakend:
-    image: krakend:latest
+    image: krakend:3.0.7
+    restart: unless-stopped
     volumes:
-      - './krakend:/etc/krakend'
+      - ./krakend/krakend.json:/etc/krakend/krakend.json:ro
     ports:
-      - '8080:8080'
-    command: ['run', '-dc', 'krakend.json']
+      - 127.0.0.1:8081:8080
+    command: ["run", "-dc", "krakend.json"]
+    networks:
+      - internal_network
+      - public_network
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
+
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
     ports:
-      - '9090:9090'
+      - 127.0.0.1:9090:9090
     volumes:
-      - './prometheus.yml:/etc/prometheus/prometheus.yml'
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - internal_network
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
+
+networks:
+  internal_network:
+    driver: bridge
+    internal: true
+  public_network:
+    driver: bridge
+
+volumes:
+  prometheus_data:

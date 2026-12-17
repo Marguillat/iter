@@ -3,110 +3,181 @@ name: Workflow Iter
 on:
   workflow_call:
     secrets:
-      SNYK_TOKEN:
-        required: true
       SONAR_TOKEN:
-        required: true
+        required: false
       SONAR_HOST_URL:
-        required: true
-
-env:
-  registry: ghcr.io
-  image_name: ${{ github.repository }}
+        required: false
 
 jobs:
-  security:
-    name: Snyk Scan api
+  test:
+    name: Test open API
     runs-on: ubuntu-latest
-    environment: API
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-      - name: Run Security Checks
-        uses: snyk/actions/golang@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          command: monitor
-          args: --file=open-api/go.mod
-
-  tests:
-    runs-on: ubuntu-latest
-    environment: API
     steps:
       - uses: actions/checkout@v6
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26"
+          go-version-file: open-api/go.mod
+          cache-dependency-path: open-api/go.sum
+      - name: Check formatting
+        working-directory: open-api
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        working-directory: open-api
+        run: go vet ./...
+      - name: Unit tests with race detector and coverage
+        working-directory: open-api
+        run: |
+          mkdir -p output/tests
+          go test -race -coverprofile=output/tests/coverage.out ./...
+      - name: Upload Go coverage for SonarQube
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-api-coverage
+          path: open-api/output/tests/coverage.out
+          if-no-files-found: error
+      - name: Check known Go vulnerabilities
+        uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: open-api/go.mod
+          work-dir: open-api
 
-      - name: Test open api
-        run: cd ./open-api && go test ./... -v
+  performance:
+    name: k6 component, end-to-end, and load benchmarks
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Start development stack
+        run: docker compose --env-file .env.example -f compose.yml -f gateway.compose.yml up -d --build --wait --wait-timeout 180
+      - name: Wait for frontend and gateway
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/ >/dev/null \
+              && curl --silent http://127.0.0.1:8081/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Frontend or gateway did not become available" >&2
+          exit 1
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "2.0.0"
+      - name: Run component, end-to-end, and load benchmarks
+        env:
+          API_URL: http://127.0.0.1:80
+          FRONT_URL: http://127.0.0.1:8080
+          GATEWAY_URL: http://127.0.0.1:8081
+          K6_DURATION: 30s
+          COMPONENT_VUS: "1"
+          E2E_VUS: "1"
+          E2E_SLEEP_SECONDS: "7"
+          LOAD_PEAK_VUS: "2"
+          LOAD_RAMP_DURATION: 5s
+          LOAD_HOLD_DURATION: 10s
+          LOAD_RAMP_DOWN_DURATION: 5s
+        run: |
+          k6 run \
+            -e API_URL="$API_URL" \
+            -e FRONT_URL="$FRONT_URL" \
+            -e GATEWAY_URL="$GATEWAY_URL" \
+            -e K6_DURATION="$K6_DURATION" \
+            -e COMPONENT_VUS="$COMPONENT_VUS" \
+            -e E2E_VUS="$E2E_VUS" \
+            -e E2E_SLEEP_SECONDS="$E2E_SLEEP_SECONDS" \
+            k6/benchmark.js
+          k6 run \
+            -e FRONT_URL="$FRONT_URL" \
+            -e GATEWAY_URL="$GATEWAY_URL" \
+            -e LOAD_PEAK_VUS="$LOAD_PEAK_VUS" \
+            -e LOAD_RAMP_DURATION="$LOAD_RAMP_DURATION" \
+            -e LOAD_HOLD_DURATION="$LOAD_HOLD_DURATION" \
+            -e LOAD_RAMP_DOWN_DURATION="$LOAD_RAMP_DOWN_DURATION" \
+            k6/load.js
+      - name: Validate stress scenario
+        run: k6 inspect k6/stress.js
+      - name: Stop development stack
+        if: always()
+        run: docker compose --env-file .env.example -f compose.yml -f gateway.compose.yml down --remove-orphans
 
   quality:
     name: Analyze api code with SonarQube
     runs-on: ubuntu-latest
+    needs: [test]
     environment: API
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v6
+      - name: Download Go coverage
+        uses: actions/download-artifact@v4
         with:
-          go-version: "1.26"
-      - uses: 1arp/create-a-file-action@0.4.6
-        with:
-          path: ./open-api/output/tests/
-          isAbsolutePath: false
-          file: "coverage.out"
-      - name: Test coverage open api
-        run: cd ./open-api && go test -coverprofile ./output/tests/coverage.out ./...
+          name: open-api-coverage
+          path: open-api/output/tests
+      # Configure SONAR_TOKEN and SONAR_HOST_URL in the API environment to publish this analysis.
       - uses: SonarSource/sonarqube-scan-action@v8
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ env.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ env.SONAR_HOST_URL }}
 
   build-and-push:
     runs-on: ubuntu-latest
-    needs: [security, tests]
-    environment: API
+    needs: [test, performance, quality]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Get repo
+      - name: Checkout Repository
         uses: actions/checkout@v6
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-
+      - name: Prepare image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.registry }}
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-
-      - name: PrepareReg Names # Pour virer les majuscule de con
-        run: |
-          echo IMAGE_REPOSITORY=$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]') >> $GITHUB_ENV
-          echo IMAGE_TAG=$(echo ${{ github.ref }} | tr '[:upper:]' '[:lower:]' | awk '{split($0,a,"/"); print a[3]}') >> $GITHUB_ENV
-
-      - name: Build and Push Docker Image
+      - name: Build API image
         uses: docker/build-push-action@v7
         with:
           context: ./open-api
-          push: true
-          platforms: linux/amd64 # ,linux/arm64 : build sur plusieurs plateformes prend un temps fou en GH-actions (+9 minutes)
-          tags: ${{ env.registry }}/${{ env.IMAGE_REPOSITORY }}:latest
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: iter-open-api:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Scan image with Trivy
+      - name: Scan image before publishing
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ env.registry }}/${{ env.IMAGE_REPOSITORY }}:latest
+          image-ref: iter-open-api:${{ github.sha }}
           format: table
-          exit-code: "1" # fait échouer le job si vulnérabilité trouvée
-          severity: CRITICAL
-          ignore-unfixed: true # ignore les failles sans correctif dispo
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish scanned image
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker tag "iter-open-api:$IMAGE_TAG" "$IMAGE_NAME:$IMAGE_TAG"
+          docker tag "iter-open-api:$IMAGE_TAG" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
+          docker push "$IMAGE_NAME:latest"

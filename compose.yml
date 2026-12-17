@@ -1,75 +1,87 @@
 services:
-  # Backend #
+  # Local development stack. Production uses compose.prod.yml.
   swagger-ui:
     image: docker.swagger.io/swaggerapi/swagger-ui:latest
-    container_name: iter_swagger_ui
     environment:
       SWAGGER_JSON: /swagger-ui/specification.yml
     ports:
-      - 81:8080
+      - 127.0.0.1:81:8080
     networks:
       - public_network
     volumes:
       - ./open-api/docs/specification.yml:/swagger-ui/specification.yml
+    security_opt:
+      - no-new-privileges:true
 
   open-dpp-api:
     build: ./open-api
-    container_name: open_dpp_api
+    restart: unless-stopped
     environment:
-      ITER_DATABASE_URL: postgresql://iter-user:iter-password@open-dpp-db-slave:5432/db-iter-open
-
+      ITER_DATABASE_URL: ${ITER_DATABASE_URL:?Set ITER_DATABASE_URL in .env}
     ports:
-      - 80:7000
+      - 127.0.0.1:80:7000
     networks:
       - internal_network
       - public_network
     depends_on:
       open-dpp-db-slave:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
 
-  # BDD main #
+  # Primary database
   open-dpp-db-main:
-    image: bitnami/postgresql:latest
+    image: ${POSTGRES_IMAGE:-bitnami/postgresql:latest}
     restart: unless-stopped
-    container_name: open_dpp_db_main
     environment:
       POSTGRESQL_PGAUDIT_LOG: READ,WRITE
       POSTGRESQL_REPLICATION_MODE: master
       POSTGRESQL_REPLICATION_USER: repl_user
-      POSTGRESQL_REPLICATION_PASSWORD: repl_password
-      POSTGRESQL_USERNAME: iter-user
-      POSTGRESQL_PASSWORD: iter-password
-      POSTGRESQL_DATABASE: db-iter-open
+      POSTGRESQL_REPLICATION_PASSWORD: ${POSTGRESQL_REPLICATION_PASSWORD:?Set POSTGRESQL_REPLICATION_PASSWORD in .env}
+      POSTGRESQL_USERNAME: ${POSTGRESQL_USERNAME:-iter-user}
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:?Set POSTGRESQL_PASSWORD in .env}
+      POSTGRESQL_DATABASE: ${POSTGRESQL_DATABASE:-db-iter-open}
     networks:
       - internal_network
     volumes:
-      - ./db/init:/docker-entrypoint-initdb.d
+      - ./db/init:/docker-entrypoint-initdb.d:ro
       - open_dpp_pg:/bitnami/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U iter-user -d db-iter-open']
+      test: ["CMD-SHELL", "pg_isready -U iter-user -d db-iter-open"]
       interval: 2s
       timeout: 3s
       retries: 30
       start_period: 30s
 
-  # BDD escalve #
+  # Read replica
   open-dpp-db-slave:
-    image: bitnami/postgresql:latest
+    image: ${POSTGRES_IMAGE:-bitnami/postgresql:latest}
     restart: unless-stopped
-    container_name: open_dpp_db_slave
     environment:
-      POSTGRESQL_USERNAME: iter-user
-      POSTGRESQL_PASSWORD: iter-password
+      POSTGRESQL_USERNAME: ${POSTGRESQL_USERNAME:-iter-user}
+      POSTGRESQL_PASSWORD: ${POSTGRESQL_PASSWORD:?Set POSTGRESQL_PASSWORD in .env}
       POSTGRESQL_MASTER_HOST: open-dpp-db-main
       POSTGRESQL_PGAUDIT_LOG: READ,WRITE
       POSTGRESQL_REPLICATION_MODE: slave
       POSTGRESQL_REPLICATION_USER: repl_user
-      POSTGRESQL_REPLICATION_PASSWORD: repl_password
+      POSTGRESQL_REPLICATION_PASSWORD: ${POSTGRESQL_REPLICATION_PASSWORD:?Set POSTGRESQL_REPLICATION_PASSWORD in .env}
       POSTGRESQL_MASTER_PORT_NUMBER: 5432
     networks:
       - internal_network
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U iter-user -d db-iter-open']
+      test: ["CMD-SHELL", "pg_isready -U iter-user -d db-iter-open"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -78,35 +90,48 @@ services:
       open-dpp-db-main:
         condition: service_healthy
 
-  # Voir la BDD #
+  # Development-only database UI, bound to loopback.
   adminer:
     image: adminer
-    restart: always
+    restart: unless-stopped
     ports:
-      - 82:8080
+      - 127.0.0.1:82:8080
     networks:
       - internal_network
+    profiles:
+      - tools
 
-  # Frontend #
+  # Public frontend (local development)
   open-dpp-front:
     build:
       context: ./open-front
       args:
         VITE_OPEN_API_URL: http://localhost:80
-    container_name: open_dpp_front
+    restart: unless-stopped
     ports:
-      - 8080:80
+      - 127.0.0.1:8080:80
     networks:
       - public_network
     depends_on:
       open-dpp-api:
-        condition: service_started
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+  # Existing local change is opt-in; business-front remains out of scope.
+  dpp-business:
+    build:
+      context: ./business-front
+    container_name: business-dpp
+    profiles:
+      - business
+
 networks:
   internal_network:
     driver: bridge
+    internal: true
   public_network:
-    external: true
+    driver: bridge
 
-# Compose volumes
 volumes:
   open_dpp_pg:
