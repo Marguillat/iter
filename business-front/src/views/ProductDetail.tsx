@@ -151,23 +151,17 @@ export default function ProductDetail({ id }: { id: string }) {
                 )}
               </CardHeader>
               <CardContent className="grid gap-4 px-6 pb-6 sm:grid-cols-2">
-                {s.fields.map((f) =>
-                  editing ? (
-                    <FormField
-                      key={f.key}
-                      label={f.label}
-                      htmlFor={`e-${f.key}`}
-                      className={f.multiline ? "sm:col-span-2" : undefined}
-                    >
-                      {f.multiline ? (
-                        <Textarea
-                          id={`e-${f.key}`}
-                          value={draft[f.key] ?? ""}
-                          onChange={(e) =>
-                            setDraft({ ...draft, [f.key]: e.target.value })
-                          }
-                        />
-                      ) : (
+                {s.fields
+                  .filter(
+                    (f) => f.detail !== false && (!f.showIf || f.showIf(values))
+                  )
+                  .map((f) =>
+                    editing ? (
+                      <FormField
+                        key={f.key}
+                        label={f.label}
+                        htmlFor={`e-${f.key}`}
+                      >
                         <Input
                           id={`e-${f.key}`}
                           value={draft[f.key] ?? ""}
@@ -175,26 +169,18 @@ export default function ProductDetail({ id }: { id: string }) {
                             setDraft({ ...draft, [f.key]: e.target.value })
                           }
                         />
-                      )}
-                    </FormField>
-                  ) : (
-                    <div
-                      key={f.key}
-                      className={
-                        f.multiline
-                          ? "flex flex-col gap-1 sm:col-span-2"
-                          : "flex flex-col gap-1"
-                      }
-                    >
-                      <span className="text-sm text-muted-foreground">
-                        {f.label}
-                      </span>
-                      <span className="font-medium">
-                        {values[f.key] || "—"}
-                      </span>
-                    </div>
-                  )
-                )}
+                      </FormField>
+                    ) : (
+                      <div key={f.key} className="flex flex-col gap-1">
+                        <span className="text-sm text-muted-foreground">
+                          {f.label}
+                        </span>
+                        <span className="font-medium">
+                          {values[f.key] || "—"}
+                        </span>
+                      </div>
+                    )
+                  )}
               </CardContent>
             </Card>
           ))}

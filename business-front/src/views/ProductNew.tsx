@@ -8,90 +8,220 @@ import {
   ArrowRight,
   Check,
   CircleCheck,
-  Info,
-  Lock,
-  Pencil,
+  FileCheck,
   TriangleAlert,
 } from "lucide-react"
 
+import {
+  ActiveQuestion,
+  CompletedRow,
+  CompositionPanel,
+  DocumentsStep,
+  isFilled,
+  PendingRow,
+  PreviewCard,
+  VisibilityBadge,
+} from "@/components/app/dpp-question"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import {
+  compTotal,
   dppSections,
   missingFields,
-  sampleValues,
+  readComposition,
+  readDocs,
+  resumeValues,
+  splitList,
+  type DppSection,
   type DppValues,
 } from "@/data/dpp"
 import { cn } from "@/lib/utils"
 
 const REVIEW = dppSections.length
 
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`
+const list = (a: string[]) =>
+  a.length > 1 ? `${a.slice(0, -1).join(", ")} et ${a[a.length - 1]}` : a[0]
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+// Ligne de detail du recapitulatif (etape "Vérification").
+function summary(s: DppSection, v: DppValues) {
+  switch (s.id) {
+    case "product": {
+      const parts = [
+        v.name && "nom",
+        v.category && "catégorie",
+        splitList(v.sizes).length &&
+          plural(splitList(v.sizes).length, "taille"),
+        splitList(v.colors).length && `${splitList(v.colors).length} coloris`,
+        v.description && "descriptif",
+      ].filter(Boolean) as string[]
+      return parts.length
+        ? `${cap(list(parts))} complété${parts.length > 1 ? "s" : ""}`
+        : "Aucune information renseignée"
+    }
+    case "maker":
+      return [v.brand, v.site].filter(Boolean).join(", ")
+    case "ids": {
+      const parts = [
+        v.gtin && "GTIN",
+        v.sku && "SKU",
+        v.lot && "numéro de lot",
+      ].filter(Boolean) as string[]
+      return parts.length
+        ? `${list(parts)} renseigné${parts.length > 1 ? "s" : ""}`
+        : ""
+    }
+    case "composition": {
+      const rows = readComposition(v)
+      const n = v.compRows
+        ? rows.length
+        : (v.materials?.match(/\d+(?:[.,]\d+)?\s*%/g) ?? []).length
+      return [
+        `${plural(n, "matière")} renseignée${n > 1 ? "s" : ""}`,
+        `${compTotal(rows)} %`,
+        v.reach === "Conforme" && "conforme REACH",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    }
+    case "care": {
+      const n = splitList(v.care).length
+      return [
+        n && `${plural(n, "consigne")} d’entretien`,
+        v.warranty && `garantie ${v.warranty}`,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    }
+    case "compliance":
+      return [
+        v.labels,
+        v.azo === "Oui" && "sans colorants azoïques",
+        v.eu === "Oui" && "conforme à la réglementation UE",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    default: {
+      const n = readDocs(v).length
+      return [
+        `${plural(n, "document")} ajouté${n > 1 ? "s" : ""}`,
+        (v.disposal || v.recycling || v.endContact) &&
+          "consignes de fin de vie renseignées",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    }
+  }
+}
+
+const feminine = /^(Fiche|Catégorie|Marque|Période|Matières|Consignes)/
+const missingText = (labels: string[]) =>
+  labels.length === 1
+    ? `${labels[0]} ${feminine.test(labels[0]) ? "manquante" : "manquant"}`
+    : `${labels.join(", ")} manquants`
+
 // "?resume=1" reprend un brouillon pre-rempli (variante "Resume" de la maquette).
 export default function ProductNew() {
   const router = useRouter()
-  const resume = useSearchParams().has("resume")
+  const resume = useSearchParams()?.has("resume") ?? false
   const [values, setValues] = useState<DppValues>(() =>
-    resume ? { ...sampleValues, lot: "", warranty: "", sds: "" } : {}
+    resume ? resumeValues() : {}
   )
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(() => {
+    if (!resume) return 0
+    const first = dppSections.findIndex(
+      (s) => missingFields(s, resumeValues()).length
+    )
+    return Math.max(first, 0)
+  })
   const [editing, setEditing] = useState<string | null>(null)
-  const [draftValue, setDraftValue] = useState("")
   const [skipped, setSkipped] = useState<Set<string>>(new Set())
 
+  const patch = (p: DppValues) => setValues((o) => ({ ...o, ...p }))
+
   const incompleteSteps = dppSections.filter(
-    (s) => missingFields(s, values).length > 0
+    (s) =>
+      missingFields(s, values).length > 0 ||
+      s.fields.some((f) => skipped.has(f.key) && f.required)
   )
   const inReview = step === REVIEW
   const section = dppSections[Math.min(step, REVIEW - 1)]
   const name = values.name || "Nouveau produit"
 
-  const save = (key: string, v: string) => {
-    setValues((o) => ({ ...o, [key]: v }))
-    setEditing(null)
-  }
+  // Champs requis a signaler "A compléter" dans l'apercu (reprise / question passee).
+  const flagged = new Set<string>(
+    dppSections.flatMap((s) =>
+      s.fields
+        .filter(
+          (f) =>
+            f.required &&
+            !values[f.key]?.trim() &&
+            (resume || skipped.has(f.key))
+        )
+        .map((f) => f.key)
+    )
+  )
 
-  const firstOpen = section.fields.find(
-    (f) => !values[f.key]?.trim() && !skipped.has(f.key)
+  const fields = section.fields.filter(
+    (f) => f.wizard !== false && (!f.showIf || f.showIf(values))
+  )
+  const firstOpen = fields.find(
+    (f) => !isFilled(f, values) && !skipped.has(f.key)
   )
   const activeKey = editing ?? firstOpen?.key ?? null
 
+  const save = (p: DppValues) => {
+    patch(p)
+    setEditing(null)
+  }
+
+  const warn = (i: number) =>
+    i < REVIEW &&
+    (i < step || resume) &&
+    i !== REVIEW &&
+    incompleteSteps.includes(dppSections[i])
+
+  const resumeText = incompleteSteps.map((s) => {
+    const miss = missingFields(s, values).map((f) => f.label.toLowerCase())
+    return miss.length ? `${s.step} (${miss.join(", ")})` : s.step
+  })
+
   return (
     <div className="-m-4 flex flex-1 flex-col sm:-m-8">
-      <nav className="flex gap-1 overflow-x-auto border-b px-4 py-4 text-sm sm:px-8">
+      <nav className="flex items-center gap-2 overflow-x-auto border-b px-4 py-4 text-sm sm:px-8">
         {[...dppSections.map((s) => s.step), "Vérification"].map((label, i) => {
           const done = i < step
-          const warn =
-            i < REVIEW &&
-            missingFields(dppSections[i], values).length > 0 &&
-            i < step
           return (
-            <button
-              key={label}
-              type="button"
-              onClick={() => setStep(i)}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-md px-2 py-1 font-medium",
-                i > step && "text-muted-foreground"
-              )}
-            >
-              <span
+            <div key={label} className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStep(i)}
                 className={cn(
-                  "flex size-4 items-center justify-center rounded-full text-[10px]",
-                  done || i === step
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted"
+                  "flex items-center gap-1.5 font-medium",
+                  i > step && "text-muted-foreground"
                 )}
               >
-                {done ? <Check className="size-3" /> : i + 1}
-              </span>
-              {label}
-              {warn && <TriangleAlert className="size-3.5 text-orange-500" />}
-              {i < REVIEW && (
-                <span className="ml-1 text-muted-foreground">›</span>
-              )}
-            </button>
+                <span
+                  className={cn(
+                    "flex size-5 items-center justify-center rounded-full border text-xs",
+                    done || i === step
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-background"
+                  )}
+                >
+                  {done ? <Check className="size-3" /> : i + 1}
+                </span>
+                {label}
+                {warn(i) && (
+                  <TriangleAlert
+                    className="size-3.5 text-orange-500"
+                    aria-label="Informations manquantes"
+                  />
+                )}
+              </button>
+              {i < REVIEW && <span className="text-muted-foreground">›</span>}
+            </div>
           )
         })}
       </nav>
@@ -99,30 +229,36 @@ export default function ProductNew() {
       <div className="flex flex-col gap-4 p-4 sm:p-8">
         {resume && incompleteSteps.length > 0 && !inReview && (
           <div className="rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-sm text-orange-700">
-            <p className="font-medium">Reprise de votre brouillon : {name}</p>
-            <p>
+            <p className="flex items-center gap-2 font-medium">
+              <TriangleAlert className="size-4" />
+              Reprise de votre brouillon : {name}
+            </p>
+            <p className="pl-6">
               {incompleteSteps.length} étape
               {incompleteSteps.length > 1 && "s"} contiennent des informations
-              manquantes : {incompleteSteps.map((s) => s.title).join(", ")}.
+              manquantes : {list(resumeText)}. Vous reprenez à la première
+              d’entre elles.
             </p>
           </div>
         )}
 
         {inReview ? (
-          <Card className="items-center gap-6 px-6 py-10 shadow-xs">
-            <CircleCheck className="size-6" />
+          <Card className="items-center gap-6 px-6 py-6 shadow-xs">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-muted">
+              <FileCheck className="size-4" />
+            </span>
             <div className="text-center">
               <h1 className="text-2xl font-semibold tracking-[-0.04em]">
                 {incompleteSteps.length
                   ? "Votre DPP est presque prêt"
                   : "Votre DPP est prêt"}
               </h1>
-              <p className="mt-2 max-w-md text-sm text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
                 Vérifiez les informations ci-dessous avant de générer le
                 passeport officiel de votre produit.
               </p>
             </div>
-            <ul className="w-full max-w-[640px] divide-y rounded-lg border">
+            <ul className="w-full max-w-[640px] divide-y overflow-hidden rounded-lg border">
               {dppSections.map((s, i) => {
                 const miss = missingFields(s, values)
                 return (
@@ -134,12 +270,19 @@ export default function ProductNew() {
                     )}
                   >
                     {miss.length ? (
-                      <TriangleAlert className="size-4 text-orange-500" />
+                      <TriangleAlert className="size-4 text-orange-700" />
                     ) : (
                       <CircleCheck className="size-4 text-green-600" />
                     )}
                     <div className="flex-1 text-sm">
-                      <p className="font-medium">{s.title}</p>
+                      <p
+                        className={cn(
+                          "font-medium",
+                          miss.length && "text-orange-700"
+                        )}
+                      >
+                        {s.title}
+                      </p>
                       <p
                         className={cn(
                           "text-xs",
@@ -149,13 +292,16 @@ export default function ProductNew() {
                         )}
                       >
                         {miss.length
-                          ? `${miss.map((f) => f.label).join(", ")} manquant(e)`
-                          : `${s.fields.filter((f) => values[f.key]).length} informations renseignées`}
+                          ? missingText(miss.map((f) => f.label))
+                          : summary(s, values)}
                       </p>
                     </div>
                     <button
                       type="button"
-                      className="text-xs text-muted-foreground hover:text-foreground"
+                      className={cn(
+                        "text-sm font-medium",
+                        miss.length && "text-orange-700"
+                      )}
                       onClick={() => setStep(i)}
                     >
                       {miss.length ? "Ajouter" : "Modifier"}
@@ -165,12 +311,20 @@ export default function ProductNew() {
               })}
             </ul>
             {incompleteSteps.length > 0 && (
-              <div className="w-full max-w-[640px] rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-xs text-orange-700">
-                <p className="font-medium">Étape incomplète</p>
-                <p>
-                  Complétez les informations manquantes pour pouvoir générer
-                  votre DPP.
-                </p>
+              <div className="flex w-full max-w-[640px] gap-3 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-xs text-orange-700">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <div>
+                  <p className="font-medium">Étape incomplète</p>
+                  <p>
+                    Complétez les informations manquantes (
+                    {incompleteSteps
+                      .flatMap((s) => missingFields(s, values))
+                      .map((f) => f.label.toLowerCase())
+                      .join(", ")}
+                    ) dans l’étape {list(incompleteSteps.map((s) => s.title))}{" "}
+                    pour pouvoir générer votre DPP.
+                  </p>
+                </div>
               </div>
             )}
             <div className="flex w-full max-w-[640px] justify-between">
@@ -190,175 +344,90 @@ export default function ProductNew() {
             </div>
           </Card>
         ) : (
-          <Card className="gap-4 p-6 shadow-xs">
-            <div className="flex items-center gap-2 text-xs tracking-wide text-muted-foreground uppercase">
-              {section.title}
-              {section.audience && (
-                <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 normal-case">
-                  <Lock className="size-3" />
-                  {section.audience}
-                </span>
-              )}
+          <Card className="gap-6 p-6 shadow-xs">
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground uppercase">
+                {section.eyebrow}
+                {section.badge && (
+                  <VisibilityBadge
+                    badge={section.badge}
+                    tip={section.badgeTip}
+                  />
+                )}
+              </div>
+              <h1 className="text-2xl font-semibold tracking-[-0.04em]">
+                {section.heading}
+              </h1>
+              <p className="text-muted-foreground">{section.intro}</p>
             </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.04em]">
-              {section.heading}
-            </h1>
-            <p className="text-sm text-muted-foreground">{section.intro}</p>
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+            <div className="grid gap-3 lg:grid-cols-[1fr_297px]">
               <div className="flex flex-col gap-3">
-                {section.fields.map((f) => {
-                  const value = values[f.key] ?? ""
-                  const active = activeKey === f.key
-                  if (active) {
-                    return (
-                      <div
-                        key={f.key}
-                        className="flex flex-col gap-3 rounded-lg border-2 border-foreground p-4"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-lg font-semibold">{f.question}</p>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="ghost"
-                              onClick={() => {
-                                setSkipped((s) => new Set(s).add(f.key))
-                                setEditing(null)
-                              }}
-                            >
-                              Passer
-                            </Button>
-                            <Button
-                              className="rounded-full px-4"
-                              disabled={!draftValue.trim() && !value}
-                              onClick={() => save(f.key, draftValue || value)}
-                            >
-                              Valider
-                            </Button>
-                          </div>
-                        </div>
-                        {f.multiline ? (
-                          <Textarea
-                            autoFocus
-                            placeholder={f.placeholder}
-                            defaultValue={value}
-                            onChange={(e) => setDraftValue(e.target.value)}
-                          />
-                        ) : (
-                          <Input
-                            autoFocus
-                            placeholder={f.placeholder}
-                            defaultValue={value}
-                            onChange={(e) => setDraftValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" && (draftValue || value))
-                                save(f.key, draftValue || value)
-                            }}
-                          />
-                        )}
-                        {f.hint && (
-                          <p className="flex gap-2 text-xs text-muted-foreground">
-                            <Info className="mt-0.5 size-3.5 shrink-0" />
-                            {f.hint}
-                          </p>
-                        )}
-                      </div>
-                    )
-                  }
-                  if (value) {
-                    return (
-                      <div
-                        key={f.key}
-                        className="flex items-center gap-3 rounded-lg bg-muted px-4 py-3"
-                      >
-                        <CircleCheck className="size-4 text-muted-foreground" />
-                        <div className="flex-1 text-sm">
-                          <p className="text-xs text-muted-foreground">
-                            {f.question}
-                          </p>
-                          <p className="font-medium">{value}</p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label="Modifier"
-                          onClick={() => {
-                            setDraftValue(value)
-                            setEditing(f.key)
+                {section.id === "docs" ? (
+                  <DocumentsStep values={values} onChange={setValues} />
+                ) : (
+                  fields.map((f) => {
+                    if (activeKey === f.key)
+                      return (
+                        <ActiveQuestion
+                          key={`${f.key}-${editing ?? "new"}`}
+                          f={f}
+                          values={values}
+                          missing={
+                            resume && !!f.required && !values[f.key]?.trim()
+                          }
+                          onSave={save}
+                          onSkip={() => {
+                            setSkipped((s) => new Set(s).add(f.key))
+                            setEditing(null)
                           }}
-                        >
-                          <Pencil className="size-4" />
-                        </button>
-                      </div>
-                    )
-                  }
-                  return (
-                    <div
-                      key={f.key}
-                      className="flex items-center justify-between rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground"
-                    >
-                      {f.question}
-                      <button
-                        type="button"
-                        className="text-foreground underline"
-                        onClick={() => {
+                        />
+                      )
+                    if (isFilled(f, values))
+                      return (
+                        <div key={f.key} className="flex flex-col gap-3">
+                          <CompletedRow
+                            f={f}
+                            values={values}
+                            onEdit={() => setEditing(f.key)}
+                          />
+                          {f.type === "composition" && (
+                            <CompositionPanel
+                              values={values}
+                              onChange={patch}
+                            />
+                          )}
+                        </div>
+                      )
+                    return (
+                      <PendingRow
+                        key={f.key}
+                        f={f}
+                        skipped={skipped.has(f.key)}
+                        onAnswer={() => {
                           setSkipped((s) => {
                             const n = new Set(s)
                             n.delete(f.key)
                             return n
                           })
-                          setDraftValue("")
                           setEditing(f.key)
                         }}
-                      >
-                        Répondre
-                      </button>
-                    </div>
-                  )
-                })}
+                      />
+                    )
+                  })
+                )}
               </div>
 
-              <aside className="flex flex-col gap-3">
-                <div className="rounded-lg border p-4">
-                  <div className="mb-3 flex aspect-[4/3] items-center justify-center rounded-lg bg-muted text-5xl">
-                    👕
-                  </div>
-                  <p className="text-lg font-semibold">{name}</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">SKU</dt>
-                      <dd className="font-medium">
-                        {values.sku || "À compléter"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">GTIN</dt>
-                      <dd className="font-medium">
-                        {values.gtin || "À compléter"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Lot</dt>
-                      <dd
-                        className={cn(!values.lot && "text-muted-foreground")}
-                      >
-                        {values.lot || "À compléter"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Vos réponses sont enregistrées automatiquement à chaque étape.
-                </p>
-                {section.audience && (
-                  <p className="text-xs text-muted-foreground">
-                    Ces champs restent confidentiels et ne sont jamais affichés
-                    sur la page publique du DPP.
-                  </p>
-                )}
+              <aside>
+                <PreviewCard
+                  section={section}
+                  values={values}
+                  flagged={flagged}
+                />
               </aside>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between">
               {step === 0 ? (
                 <Button
                   variant="ghost"
@@ -366,7 +435,7 @@ export default function ProductNew() {
                   render={<Link href="/products" />}
                 >
                   <ArrowLeft />
-                  Annuler
+                  Retour
                 </Button>
               ) : (
                 <Button variant="ghost" onClick={() => setStep(step - 1)}>
@@ -377,7 +446,10 @@ export default function ProductNew() {
               <Button
                 size="lg"
                 className="px-4"
-                onClick={() => setStep(step + 1)}
+                onClick={() => {
+                  setEditing(null)
+                  setStep(step + 1)
+                }}
               >
                 Continuer
                 <ArrowRight />
